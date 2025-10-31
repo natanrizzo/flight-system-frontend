@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Plane, Plus } from "lucide-react";
+import { Plane, Plus, Edit2, Trash2 } from "lucide-react";
 import { CreateAircraftTypeModal } from "@/components/admin/CreateAircraftTypeModal";
 import { CreateAircraftModal } from "@/components/admin/CreateAircraftModal";
+import { EditAircraftModal } from "@/components/admin/EditAircraftModal";
 
 const Aircraft = () => {
   const navigate = useNavigate();
@@ -16,6 +17,8 @@ const Aircraft = () => {
   const [loading, setLoading] = useState(true);
   const [isTypeModalOpen, setIsTypeModalOpen] = useState(false);
   const [isAircraftModalOpen, setIsAircraftModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedAircraft, setSelectedAircraft] = useState<any | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -74,7 +77,7 @@ const Aircraft = () => {
                   key={type.id}
                   className="p-4 hover:shadow-md transition-shadow"
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
                       <h3 className="font-bold mb-2">{type.model}</h3>
                       <p className="text-sm text-muted-foreground mb-2">
@@ -85,6 +88,36 @@ const Aircraft = () => {
                         {type.seatCapacity} assentos
                       </p>
                     </div>
+                  </div>
+                  <div className="flex gap-2 border-t pt-3">
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="gap-2 flex-1"
+                      onClick={async () => {
+                        if (
+                          !confirm(
+                            "Tem certeza que deseja deletar este modelo?"
+                          )
+                        )
+                          return;
+                        try {
+                          await api.deleteAircraftType(type.id);
+                          toast({
+                            title: "Modelo de aeronave deletado com sucesso!",
+                          });
+                          fetchData();
+                        } catch (error) {
+                          toast({
+                            title: "Erro ao deletar modelo",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Remover
+                    </Button>
                   </div>
                 </Card>
               ))}
@@ -133,6 +166,43 @@ const Aircraft = () => {
                     <p className="text-xs text-muted-foreground">
                       Capacidade: {plane.aircraftType?.seatCapacity} assentos
                     </p>
+                    <div className="flex gap-2 pt-2 border-t mt-3">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2"
+                        onClick={() => {
+                          setSelectedAircraft(plane);
+                          setIsEditModalOpen(true);
+                        }}
+                      >
+                        <Edit2 className="w-3 h-3" />
+                        Editar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="gap-2"
+                        onClick={async () => {
+                          if (!confirm("Tem certeza que deseja deletar?"))
+                            return;
+                          try {
+                            await api.deleteAircraft(plane.id);
+                            toast({
+                              title: "Aeronave deletada com sucesso!",
+                            });
+                            fetchData();
+                          } catch (error) {
+                            toast({
+                              title: "Erro ao deletar aeronave",
+                              variant: "destructive",
+                            });
+                          }
+                        }}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
                   </div>
                 </Card>
               ))}
@@ -151,6 +221,14 @@ const Aircraft = () => {
         isOpen={isAircraftModalOpen}
         onOpenChange={setIsAircraftModalOpen}
         aircraftTypes={aircraftTypes}
+        onSuccess={fetchData}
+      />
+
+      <EditAircraftModal
+        aircraft={selectedAircraft}
+        aircraftTypes={aircraftTypes}
+        isOpen={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
         onSuccess={fetchData}
       />
     </div>

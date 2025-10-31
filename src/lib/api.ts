@@ -267,4 +267,14 @@ export const api = {
     const response = await axiosInstance.get("/admin/flights");
     return response.data;
   },
+
+  async updateFlight(id: number, data: any) {
+    const response = await axiosInstance.put(`/admin/flights/${id}`, data);
+    return response.data;
+  },
+
+  async deleteFlight(id: number) {
+    const response = await axiosInstance.delete(`/admin/flights/${id}`);
+    return response.data;
+  },
 };

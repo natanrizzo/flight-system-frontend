@@ -7,8 +7,19 @@ import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import { authStorage } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Plane, Clock, Plus, MapPin, Users, Zap } from "lucide-react";
+import {
+  Calendar,
+  Plane,
+  Clock,
+  Plus,
+  MapPin,
+  Users,
+  Zap,
+  Edit2,
+  Trash2,
+} from "lucide-react";
 import { CreateFlightModal } from "@/components/admin/CreateFlightModal";
+import { EditFlightModal } from "@/components/admin/EditFlightModal";
 
 const AdminFlights = () => {
   const navigate = useNavigate();
@@ -16,6 +27,8 @@ const AdminFlights = () => {
   const [flights, setFlights] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedFlight, setSelectedFlight] = useState<any | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split("T")[0]
   );
@@ -336,6 +349,45 @@ const AdminFlights = () => {
                         </div>
                       </div>
                     )}
+
+                    {/* Ações */}
+                    <div className="flex gap-2 pt-4 border-t mt-4">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2"
+                        onClick={() => {
+                          setSelectedFlight(flight);
+                          setIsEditModalOpen(true);
+                        }}
+                      >
+                        <Edit2 className="w-3 h-3" />
+                        Editar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="gap-2"
+                        onClick={async () => {
+                          if (!confirm("Tem certeza que deseja deletar?"))
+                            return;
+                          try {
+                            await api.deleteFlight(flight.id);
+                            toast({
+                              title: "Voo deletado com sucesso!",
+                            });
+                            fetchFlights();
+                          } catch (error) {
+                            toast({
+                              title: "Erro ao deletar voo",
+                              variant: "destructive",
+                            });
+                          }
+                        }}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
                   </Card>
                 ))}
               </div>
@@ -347,6 +399,13 @@ const AdminFlights = () => {
       <CreateFlightModal
         isOpen={isModalOpen}
         onOpenChange={setIsModalOpen}
+        onSuccess={fetchFlights}
+      />
+
+      <EditFlightModal
+        flight={selectedFlight}
+        isOpen={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
         onSuccess={fetchFlights}
       />
     </div>

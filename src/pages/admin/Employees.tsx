@@ -5,8 +5,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Plus } from "lucide-react";
+import { Users, Plus, Edit2, Trash2 } from "lucide-react";
 import { CreateEmployeeModal } from "@/components/admin/CreateEmployeeModal";
+import { EditEmployeeModal } from "@/components/admin/EditEmployeeModal";
+import { formatDate } from "@/lib/utils";
 import { employeeRoles } from "@/lib/translations";
 
 const Employees = () => {
@@ -15,6 +17,8 @@ const Employees = () => {
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
 
   useEffect(() => {
     fetchEmployees();
@@ -97,13 +101,46 @@ const Employees = () => {
                     </Badge>
                   </div>
                 </div>
-                <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="space-y-1 text-xs text-muted-foreground mb-3">
                   <p>📧 {employee.email}</p>
                   <p>📱 {employee.mobilePhone}</p>
-                  <p>
-                    🎂{" "}
-                    {new Date(employee.dateOfBirth).toLocaleDateString("pt-BR")}
-                  </p>
+                  <p>🎂 {formatDate(employee.dateOfBirth)}</p>
+                </div>
+                <div className="flex gap-2 border-t pt-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => {
+                      setSelectedEmployee(employee);
+                      setIsEditModalOpen(true);
+                    }}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                    Editar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="gap-2"
+                    onClick={async () => {
+                      if (!confirm("Tem certeza que deseja deletar?")) return;
+                      try {
+                        await api.deleteEmployee(employee.id);
+                        toast({
+                          title: "Funcionário deletado com sucesso!",
+                        });
+                        fetchEmployees();
+                      } catch (error) {
+                        toast({
+                          title: "Erro ao deletar funcionário",
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
                 </div>
               </Card>
             ))}
@@ -114,6 +151,13 @@ const Employees = () => {
       <CreateEmployeeModal
         isOpen={isModalOpen}
         onOpenChange={setIsModalOpen}
+        onSuccess={fetchEmployees}
+      />
+
+      <EditEmployeeModal
+        employee={selectedEmployee}
+        isOpen={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
         onSuccess={fetchEmployees}
       />
     </div>
