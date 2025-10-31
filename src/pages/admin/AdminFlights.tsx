@@ -210,10 +210,10 @@ const AdminFlights = () => {
                     key={flight.id}
                     className="p-6 hover:shadow-lg transition-all border-l-4 border-l-primary"
                   >
-                    {/* Cabeçalho - Número, Aeronave */}
+                    {/* Cabeçalho - Número, Aeronave, Origem e Destino */}
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex-1">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 mb-3">
                           <div>
                             <Badge variant="default" className="mb-1">
                               {flight.flightNumber}
@@ -224,6 +224,23 @@ const AdminFlights = () => {
                               {flight.aircraft?.aircraftType?.model}
                             </p>
                           </div>
+                        </div>
+                        {/* Origem e Destino */}
+                        <div className="bg-accent/30 rounded p-3 mb-3">
+                          <p className="text-sm font-semibold flex items-center gap-2">
+                            <MapPin className="w-4 h-4 text-primary" />
+                            <span className="text-lg font-bold">
+                              {flight.originAirport?.code}
+                            </span>
+                            <span className="text-muted-foreground">→</span>
+                            <span className="text-lg font-bold">
+                              {flight.destinationAirport?.code}
+                            </span>
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1 ml-6">
+                            {flight.originAirport?.name} →{" "}
+                            {flight.destinationAirport?.name}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -287,7 +304,7 @@ const AdminFlights = () => {
                     </div>
 
                     {/* Informações Adicionais */}
-                    <div className="grid md:grid-cols-2 gap-3 pt-4 border-t">
+                    <div className="grid md:grid-cols-1 gap-3 pt-4 border-t">
                       {/* Tipo de Voo */}
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">
@@ -298,16 +315,6 @@ const AdminFlights = () => {
                             ? "Doméstico"
                             : "Internacional"}
                         </Badge>
-                      </div>
-
-                      {/* Capacidade */}
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1">
-                          Capacidade
-                        </p>
-                        <p className="font-semibold">
-                          {flight.aircraft?.aircraftType?.seatCapacity} assentos
-                        </p>
                       </div>
                     </div>
 

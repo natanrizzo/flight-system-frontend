@@ -19,6 +19,22 @@ const FlightDetails = () => {
   const [passengers, setPassengers] = useState<string[]>([""]);
   const [loading, setLoading] = useState(true);
 
+  // Recarregar mapa de assentos a cada 30 segundos para manter dados atualizados
+  useEffect(() => {
+    if (!id) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const seatMapData = await api.getSeatMap(Number(id));
+        setSeatMap(seatMapData);
+      } catch (error) {
+        console.error("Erro ao atualizar mapa de assentos:", error);
+      }
+    }, 30000); // 30 segundos
+
+    return () => clearInterval(interval);
+  }, [id]);
+
   useEffect(() => {
     // Verificar autenticação ao montar o componente
     if (!authStorage.isAuthenticated()) {
@@ -231,6 +247,28 @@ const FlightDetails = () => {
                   </span>
                 )}
               </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const seatMapData = await api.getSeatMap(Number(id));
+                    setSeatMap(seatMapData);
+                    toast({
+                      title: "Mapa de assentos atualizado",
+                      description: "Verifique a disponibilidade de assentos",
+                    });
+                  } catch (error) {
+                    toast({
+                      title: "Erro ao atualizar mapa",
+                      variant: "destructive",
+                    });
+                  }
+                }}
+                className="mb-4"
+              >
+                🔄 Atualizar Disponibilidade
+              </Button>
               {seatMap && (
                 <div className="bg-muted/30 p-6 rounded-lg">
                   <div className="flex justify-center mb-6">
@@ -292,8 +330,8 @@ const FlightDetails = () => {
                                           isSelected
                                             ? "bg-primary text-primary-foreground shadow-md"
                                             : seat.isAvailable
-                                            ? "bg-accent hover:bg-accent-foreground/10 border-2 border-accent-foreground/20"
-                                            : "bg-muted text-muted-foreground cursor-not-allowed"
+                                            ? "bg-accent hover:bg-accent-foreground/10 border-2 border-accent-foreground/20 cursor-pointer"
+                                            : "bg-red-500 text-white cursor-not-allowed opacity-70"
                                         }`}
                                         title={seat.seatNumber}
                                       >
@@ -307,7 +345,7 @@ const FlightDetails = () => {
                         })()}
                     </div>
                   </div>
-                  <div className="mt-6 flex gap-4 text-xs">
+                  <div className="mt-6 flex gap-4 text-xs flex-wrap">
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 bg-accent rounded border-2 border-accent-foreground/20"></div>
                       <span>Disponível</span>
@@ -317,10 +355,15 @@ const FlightDetails = () => {
                       <span>Selecionado</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 bg-muted rounded"></div>
-                      <span>Ocupado</span>
+                      <div className="w-4 h-4 bg-red-500 rounded"></div>
+                      <span>Ocupado/Reservado</span>
                     </div>
                   </div>
+                  <p className="text-xs text-muted-foreground mt-3">
+                    💡 Se um assento aparecer disponível mas dar erro ao
+                    confirmar, pode ter sido reservado por outro usuário neste
+                    momento. Tente outro assento.
+                  </p>
                 </div>
               )}
             </Card>

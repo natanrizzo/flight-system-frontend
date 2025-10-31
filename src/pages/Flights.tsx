@@ -8,6 +8,7 @@ import { Plane, Clock, ArrowRight, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { authStorage } from "@/lib/auth";
 import { AirportSelect } from "@/components/AirportSelect";
+import { formatDate, formatDateShort } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
 const Flights = () => {
@@ -228,8 +229,7 @@ const Flights = () => {
             </p>
           ) : (
             <p className="text-muted-foreground">
-              {origin} → {destination} •{" "}
-              {new Date(date).toLocaleDateString("pt-BR")}
+              {origin} → {destination} • {formatDate(date)}
             </p>
           )}
         </div>
@@ -261,6 +261,11 @@ const Flights = () => {
                         <div className="text-sm text-muted-foreground">
                           {flight.originAirport?.code}
                         </div>
+                        {isMonthSearch && (
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {formatDateShort(flight.departureDateTime)}
+                          </div>
+                        )}
                       </div>
                       <div className="flex-1 flex flex-col items-center">
                         <div className="text-sm text-muted-foreground mb-1">

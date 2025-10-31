@@ -8,13 +8,21 @@ import { api } from "@/lib/api";
 import { authStorage } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { ValidatedInput } from "@/components/ValidatedInput";
+import { formatDateTime, formatDate } from "@/lib/utils";
 import { CreditCard, FileText } from "lucide-react";
 
 const Checkout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { flightId, selectedSeats, passengers, flight } = location.state || {};
+  const {
+    flightId,
+    selectedSeats,
+    passengers,
+    flight,
+    reservationId,
+    isPaymentOnly,
+  } = location.state || {};
 
   const [paymentMethod, setPaymentMethod] = useState<
     "CREDIT_CARD" | "BANK_SLIP"
@@ -28,13 +36,68 @@ const Checkout = () => {
   });
   const [loading, setLoading] = useState(false);
 
-  if (!flightId || !selectedSeats || !passengers) {
+  if (!isPaymentOnly && (!flightId || !selectedSeats || !passengers)) {
     navigate("/");
     return null;
   }
 
+  if (isPaymentOnly && !reservationId) {
+    navigate("/reservations");
+    return null;
+  }
+
+  const validatePaymentData = (): boolean => {
+    if (paymentMethod === "CREDIT_CARD") {
+      if (!cardData.cardNumber || cardData.cardNumber.length < 16) {
+        toast({
+          title: "Número do cartão inválido",
+          description: "Digite um número de cartão válido",
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      if (
+        !cardData.cardHolderName ||
+        cardData.cardHolderName.trim().length < 3
+      ) {
+        toast({
+          title: "Nome no cartão inválido",
+          description: "Digite o nome como aparece no cartão",
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      if (!cardData.cardExpiryDate || cardData.cardExpiryDate.length < 5) {
+        toast({
+          title: "Validade inválida",
+          description: "Digite a validade no formato MM/AA",
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      if (!cardData.cardCvv || cardData.cardCvv.length < 3) {
+        toast({
+          title: "CVV inválido",
+          description: "Digite um CVV válido",
+          variant: "destructive",
+        });
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!validatePaymentData()) {
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -48,38 +111,81 @@ const Checkout = () => {
         return;
       }
 
-      // Create reservation
-      const tickets = passengers.map(
-        (passengerName: string, index: number) => ({
-          passengerName,
-          seatNumber: selectedSeats[index],
-        })
-      );
+      // Se é apenas pagamento de uma reserva existente
+      if (isPaymentOnly) {
+        const paymentData =
+          paymentMethod === "CREDIT_CARD"
+            ? { method: paymentMethod, ...cardData }
+            : { method: paymentMethod };
 
-      const reservation = await api.createReservation({
-        flightId: Number(flightId),
-        tickets,
-      });
+        await api.processPayment(reservationId, paymentData);
 
-      // Process payment
-      const paymentData =
-        paymentMethod === "CREDIT_CARD"
-          ? { method: paymentMethod, ...cardData }
-          : { method: paymentMethod };
+        toast({
+          title: "Pagamento processado com sucesso!",
+          description: "Sua reserva foi confirmada",
+        });
+        navigate("/reservations");
+      } else {
+        // Novo fluxo de reserva + pagamento
+        // Create reservation
+        const tickets = passengers.map(
+          (passengerName: string, index: number) => ({
+            passengerName,
+            seatNumber: selectedSeats[index],
+          })
+        );
 
-      await api.processPayment(reservation.id, paymentData);
+        const reservation = await api.createReservation({
+          flightId: Number(flightId),
+          tickets,
+        });
 
-      toast({
-        title: "Reserva confirmada!",
-        description: `Número da reserva: ${reservation.reservationNumber}`,
-      });
-      navigate("/reservations");
-    } catch (error) {
-      toast({
-        title: "Erro ao processar pagamento",
-        description: "Tente novamente",
-        variant: "destructive",
-      });
+        // Process payment
+        const paymentData =
+          paymentMethod === "CREDIT_CARD"
+            ? { method: paymentMethod, ...cardData }
+            : { method: paymentMethod };
+
+        await api.processPayment(reservation.id, paymentData);
+
+        toast({
+          title: "Reserva confirmada!",
+          description: `Número da reserva: ${reservation.reservationNumber}`,
+        });
+        navigate("/reservations");
+      }
+    } catch (error: any) {
+      const status = error.response?.status;
+      const errorData = error.response?.data;
+
+      if (status === 409) {
+        // Conflict - assentos já ocupados
+        toast({
+          title: "Assentos indisponíveis",
+          description:
+            errorData?.message ||
+            "Esses assentos já foram reservados. Volte e selecione outros assentos.",
+          variant: "destructive",
+        });
+        // Voltar para seleção de assentos
+        setTimeout(() => {
+          navigate(-1);
+        }, 2000);
+      } else if (status === 400) {
+        // Bad request
+        toast({
+          title: "Dados inválidos",
+          description:
+            errorData?.message || "Verifique os dados e tente novamente",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Erro ao processar pagamento",
+          description: errorData?.message || "Tente novamente",
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -97,47 +203,79 @@ const Checkout = () => {
 
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-3xl font-bold mb-8">Finalizar Compra</h1>
+          <h1 className="text-3xl font-bold mb-8">
+            {isPaymentOnly ? "Confirmar Pagamento" : "Finalizar Compra"}
+          </h1>
 
           <div className="grid md:grid-cols-2 gap-8">
             {/* Summary */}
             <div>
-              <Card className="p-6 mb-6">
-                <h2 className="text-xl font-bold mb-4">Resumo da Compra</h2>
-                <div className="space-y-2 text-sm">
-                  <p>
-                    <strong>Voo:</strong> {flight?.flightNumber}
-                  </p>
-                  <p>
-                    <strong>Rota:</strong> {flight?.originAirport?.code} →{" "}
-                    {flight?.destinationAirport?.code}
-                  </p>
-                  <p>
-                    <strong>Data:</strong>{" "}
-                    {new Date(flight?.departureDateTime).toLocaleDateString(
-                      "pt-BR"
-                    )}
-                  </p>
-                  <p>
-                    <strong>Passageiros:</strong> {passengers.length}
-                  </p>
-                  <p>
-                    <strong>Assentos:</strong> {selectedSeats.join(", ")}
-                  </p>
-                </div>
-              </Card>
+              {!isPaymentOnly && (
+                <Card className="p-6 mb-6">
+                  <h2 className="text-xl font-bold mb-4">Resumo da Compra</h2>
+                  <div className="space-y-2 text-sm">
+                    <p>
+                      <strong>Voo:</strong> {flight?.flightNumber}
+                    </p>
+                    <p>
+                      <strong>Rota:</strong> {flight?.originAirport?.code} →{" "}
+                      {flight?.destinationAirport?.code}
+                    </p>
+                    <p>
+                      <strong>Data:</strong>{" "}
+                      {formatDate(flight?.departureDateTime)}
+                    </p>
+                    <p>
+                      <strong>Passageiros:</strong> {passengers.length}
+                    </p>
+                    <p>
+                      <strong>Assentos:</strong> {selectedSeats.join(", ")}
+                    </p>
+                  </div>
+                </Card>
+              )}
 
-              <Card className="p-6">
-                <h2 className="text-xl font-bold mb-4">Passageiros</h2>
-                <div className="space-y-2">
-                  {passengers.map((passenger: string, index: number) => (
-                    <div key={index} className="text-sm">
-                      <strong>{index + 1}.</strong> {passenger} - Assento{" "}
-                      {selectedSeats[index]}
-                    </div>
-                  ))}
-                </div>
-              </Card>
+              {!isPaymentOnly && (
+                <Card className="p-6">
+                  <h2 className="text-xl font-bold mb-4">Passageiros</h2>
+                  <div className="space-y-2">
+                    {passengers.map((passenger: string, index: number) => (
+                      <div key={index} className="text-sm">
+                        <strong>{index + 1}.</strong> {passenger} - Assento{" "}
+                        {selectedSeats[index]}
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+
+              {isPaymentOnly && (
+                <Card className="p-6">
+                  <h2 className="text-xl font-bold mb-4">Informações do Voo</h2>
+                  <div className="space-y-2 text-sm">
+                    <p>
+                      <strong>Voo:</strong> {flight?.flightNumber}
+                    </p>
+                    <p>
+                      <strong>Rota:</strong> {flight?.originAirport?.code} →{" "}
+                      {flight?.destinationAirport?.code}
+                    </p>
+                    <p>
+                      <strong>Data:</strong>{" "}
+                      {formatDate(flight?.departureDateTime)}
+                    </p>
+                    <p>
+                      <strong>Horário:</strong>{" "}
+                      {flight?.departureDateTime
+                        ? new Date(flight.departureDateTime).toLocaleTimeString(
+                            "pt-BR",
+                            { hour: "2-digit", minute: "2-digit" }
+                          )
+                        : "Horário indisponível"}
+                    </p>
+                  </div>
+                </Card>
+              )}
             </div>
 
             {/* Payment */}

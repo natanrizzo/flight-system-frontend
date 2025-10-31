@@ -163,7 +163,10 @@ export const api = {
 
   // Payments
   async processPayment(reservationId: number, data: any) {
-    const response = await axiosInstance.post("/payments", data);
+    const response = await axiosInstance.post(
+      `/payments/${reservationId}`,
+      data
+    );
     return response.data;
   },
 

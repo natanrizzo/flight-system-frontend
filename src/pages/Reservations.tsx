@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import { authStorage } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { Plane, Calendar, MapPin, Users } from "lucide-react";
+import { formatDateTime, formatDate } from "@/lib/utils";
+import { Plane, Calendar, MapPin, Users, CreditCard } from "lucide-react";
 
 const Reservations = () => {
   const navigate = useNavigate();
@@ -48,6 +49,21 @@ const Reservations = () => {
       );
     } catch (error) {
       toast({ title: "Erro ao cancelar reserva", variant: "destructive" });
+    }
+  };
+
+  const handlePayment = async (reservation: any) => {
+    try {
+      // Navegar para checkout com os dados da reserva
+      navigate("/checkout", {
+        state: {
+          reservationId: reservation.id,
+          flight: reservation.flight,
+          isPaymentOnly: true,
+        },
+      });
+    } catch (error) {
+      toast({ title: "Erro ao processar pagamento", variant: "destructive" });
     }
   };
 
@@ -106,10 +122,7 @@ const Reservations = () => {
                       </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      Data da reserva:{" "}
-                      {new Date(reservation.createdAt).toLocaleDateString(
-                        "pt-BR"
-                      )}
+                      Data da reserva: {formatDate(reservation.bookingDate)}
                     </p>
                   </div>
                 </div>
@@ -133,15 +146,11 @@ const Reservations = () => {
                     <div>
                       <p className="text-sm">
                         Partida:{" "}
-                        {new Date(
-                          reservation.flight?.departureDateTime
-                        ).toLocaleString("pt-BR")}
+                        {formatDateTime(reservation.flight?.departureDateTime)}
                       </p>
                       <p className="text-sm">
                         Chegada:{" "}
-                        {new Date(
-                          reservation.flight?.arrivalDateTime
-                        ).toLocaleString("pt-BR")}
+                        {formatDateTime(reservation.flight?.arrivalDateTime)}
                       </p>
                     </div>
                   </div>
@@ -171,6 +180,17 @@ const Reservations = () => {
                         Cancelar Reserva
                       </Button>
                     )}
+
+                  {reservation.status === "PENDING" && (
+                    <Button
+                      variant="default"
+                      onClick={() => handlePayment(reservation)}
+                      className="mt-4"
+                    >
+                      <CreditCard className="w-4 h-4 mr-2" />
+                      Fazer Pagamento
+                    </Button>
+                  )}
                 </div>
               </Card>
             ))}
